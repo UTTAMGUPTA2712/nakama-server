@@ -1,0 +1,13 @@
+const MATCH_LABEL = "tictactoe";
+
+enum OpCode {
+  MOVE = 1,
+  GAME_STATE = 2,
+  GAME_OVER = 3,
+  PLAYER_JOINED = 4,
+  PLAYER_LEFT = 5,
+  ERROR = 99,
+}
+
+const MAX_PLAYERS = 2;
+const TICK_RATE = 5;

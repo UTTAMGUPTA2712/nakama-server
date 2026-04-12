@@ -1,0 +1,25 @@
+{
+  "files": [
+    "src/main.ts",
+    "src/types.ts",
+    "src/constants.ts",
+    "src/matchmaking.ts",
+    "src/game_logic.ts",
+    "src/tictactoe_match.ts",
+    "src/helpers.ts"
+  ],
+  "compilerOptions": {
+    "target": "es5",
+    "lib": ["es5", "es2015"],
+    "outFile": "./build/index.js",
+    "strict": true,
+    "removeComments": true,
+    "noUnusedLocals": true,
+    "noImplicitReturns": true,
+    "typeRoots": ["./node_modules"],
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noImplicitAny": false,
+    "forceConsistentCasingInFileNames": true
+  }
+}
