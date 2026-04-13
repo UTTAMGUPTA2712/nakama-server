@@ -20,6 +20,7 @@ const matchInit: nkruntime.MatchInitFunction = function (
     } as GameState,
     presence: [],
     started: false,
+    resultPersisted: false,
   };
 
   return {
@@ -122,6 +123,23 @@ const matchLeave: nkruntime.MatchLeaveFunction = function (
 
   if (currentPresences.length < 2 && gameState && !gameState.gameOver) {
     gameState.gameOver = true;
+    const activePlayers: Player[] = [];
+    for (const userId in gameState.players) {
+      activePlayers.push(gameState.players[userId]);
+    }
+    const winnerUserId = currentPresences.length === 1 ? currentPresences[0].userId : null;
+    const stateAny = state as any;
+    if (!stateAny.resultPersisted) {
+      recordCompletedMatch(
+        logger,
+        nk,
+        ctx.matchId,
+        activePlayers,
+        winnerUserId,
+        false,
+      );
+      stateAny.resultPersisted = true;
+    }
     dispatcher.broadcastMessage(
       OpCode.GAME_OVER,
       JSON.stringify({ reason: "opponent_left" }),
@@ -165,6 +183,34 @@ const matchLoop: nkruntime.MatchLoopFunction = function (
           );
 
           if (gameState.gameOver) {
+            const stateAny = state as any;
+            if (!stateAny.resultPersisted) {
+              const activePlayers: Player[] = [];
+              for (const userId in gameState.players) {
+                activePlayers.push(gameState.players[userId]);
+              }
+
+              let winnerUserId: string | null = null;
+              if (gameState.winner) {
+                for (const userId in gameState.players) {
+                  if (gameState.players[userId].symbol === gameState.winner) {
+                    winnerUserId = userId;
+                    break;
+                  }
+                }
+              }
+
+              recordCompletedMatch(
+                logger,
+                nk,
+                ctx.matchId,
+                activePlayers,
+                winnerUserId,
+                gameState.isDraw,
+              );
+              stateAny.resultPersisted = true;
+            }
+
             dispatcher.broadcastMessage(
               OpCode.GAME_OVER,
               JSON.stringify({
@@ -207,6 +253,7 @@ const matchLoop: nkruntime.MatchLoopFunction = function (
 
       const restartedState = resetGameState(gameState);
       (state as any).gameState = restartedState;
+      (state as any).resultPersisted = false;
 
       dispatcher.broadcastMessage(
         OpCode.GAME_STATE,

@@ -3,6 +3,7 @@
     "src/main.ts",
     "src/types.ts",
     "src/constants.ts",
+    "src/stats.ts",
     "src/matchmaking.ts",
     "src/game_logic.ts",
     "src/tictactoe_match.ts",

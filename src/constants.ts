@@ -13,3 +13,8 @@ enum OpCode {
 
 const MAX_PLAYERS = 2;
 const TICK_RATE = 5;
+
+const STATS_COLLECTION = "ttt_stats";
+const HISTORY_COLLECTION = "ttt_history";
+const SUMMARY_KEY = "summary";
+const LEADERBOARD_ID = "ttt_wins";
