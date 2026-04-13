@@ -19,6 +19,7 @@ const matchInit: nkruntime.MatchInitFunction = function (
       moveCount: 0,
     } as GameState,
     presence: [],
+    started: false,
   };
 
   return {
@@ -38,8 +39,10 @@ const matchJoinAttempt: nkruntime.MatchJoinAttemptFunction = function (
   presence,
   metadata,
 ) {
-  const presences = (state as any).presence || [];
-  if (presences.length >= 2) {
+  const currentPresences = (state as any).presence as nkruntime.Presence[];
+  const isRejoin = currentPresences.some((p) => p.userId === presence.userId);
+
+  if (!isRejoin && currentPresences.length >= MAX_PLAYERS) {
     return { state, accept: false, rejectMessage: "Match is full" };
   }
   return { state, accept: true };
@@ -55,16 +58,24 @@ const matchJoin: nkruntime.MatchJoinFunction = function (
   presences,
 ) {
   const currentPresences: nkruntime.Presence[] = (state as any).presence || [];
+  const started = Boolean((state as any).started);
 
   presences.forEach((p) => {
-    currentPresences.push(p);
+    const existingIdx = currentPresences.findIndex(
+      (existing) => existing.sessionId === p.sessionId,
+    );
+    if (existingIdx === -1) {
+      currentPresences.push(p);
+    } else {
+      currentPresences[existingIdx] = p;
+    }
     logger.info(`Player joined: ${p.username} (${p.userId})`);
   });
 
   let gameState = (state as any).gameState as GameState;
 
-  // Second player joined → Initialize game
-  if (currentPresences.length === 2 && !gameState) {
+  // Initialize game when second player joins the room.
+  if (!started && currentPresences.length === MAX_PLAYERS) {
     const players: Player[] = currentPresences.map((p, i) => ({
       userId: p.userId,
       username: p.username,
@@ -73,6 +84,7 @@ const matchJoin: nkruntime.MatchJoinFunction = function (
 
     gameState = createInitialGameState(players);
     (state as any).gameState = gameState;
+    (state as any).started = true;
 
     dispatcher.broadcastMessage(OpCode.GAME_STATE, JSON.stringify(gameState));
     dispatcher.broadcastMessage(
@@ -82,15 +94,10 @@ const matchJoin: nkruntime.MatchJoinFunction = function (
 
     logger.info("Game fully started with both players");
   }
-  // Player joined late or reconnected → Send current state only to them
   else if (gameState) {
-    dispatcher.broadcastMessage(
-      OpCode.GAME_STATE,
-      JSON.stringify(gameState),
-      presences, // send ONLY to the new/reconnected player(s)
+    logger.info(
+      `Player joined waiting room. Current count: ${currentPresences.length}`,
     );
-
-    logger.info(`Sent current game state to ${presences.length} player(s)`);
   }
 
   return { state };
@@ -134,9 +141,19 @@ const matchLoop: nkruntime.MatchLoopFunction = function (
   messages,
 ) {
   const gameState = (state as any).gameState as GameState;
+  const started = Boolean((state as any).started);
 
   messages.forEach((msg) => {
     if (msg.opCode === OpCode.MOVE) {
+      if (!started) {
+        dispatcher.broadcastMessage(
+          OpCode.ERROR,
+          JSON.stringify({ msg: "Waiting for a second player" }),
+          [msg.sender],
+        );
+        return;
+      }
+
       try {
         const { position } = JSON.parse(msg.data);
         const success = makeMove(gameState, msg.sender.userId, position);
@@ -166,6 +183,44 @@ const matchLoop: nkruntime.MatchLoopFunction = function (
       } catch (e) {
         logger.error("Failed to process move");
       }
+    }
+
+    if (msg.opCode === OpCode.RESTART) {
+      if (!started || !gameState.gameOver) {
+        dispatcher.broadcastMessage(
+          OpCode.ERROR,
+          JSON.stringify({ msg: "Restart is only available after game over" }),
+          [msg.sender],
+        );
+        return;
+      }
+
+      const currentPresences: nkruntime.Presence[] = (state as any).presence || [];
+      if (currentPresences.length < MAX_PLAYERS) {
+        dispatcher.broadcastMessage(
+          OpCode.ERROR,
+          JSON.stringify({ msg: "Waiting for both players to restart" }),
+          [msg.sender],
+        );
+        return;
+      }
+
+      const restartedState = resetGameState(gameState);
+      (state as any).gameState = restartedState;
+
+      dispatcher.broadcastMessage(
+        OpCode.GAME_STATE,
+        JSON.stringify(restartedState),
+      );
+      logger.info("Match restarted in same room");
+    }
+
+    if (msg.opCode === OpCode.SYNC_STATE) {
+      dispatcher.broadcastMessage(
+        OpCode.GAME_STATE,
+        JSON.stringify(gameState),
+        [msg.sender],
+      );
     }
   });
 

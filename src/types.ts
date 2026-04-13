@@ -19,5 +19,5 @@ interface GameState {
 interface MatchState {
   gameState: GameState;
   presence: nkruntime.Presence[];
-  // Add more if needed (e.g. timers, scores)
+  started: boolean;
 }

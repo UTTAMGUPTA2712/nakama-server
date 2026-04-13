@@ -4,6 +4,9 @@ let InitModule: nkruntime.InitModule = function (ctx, logger, nk, initializer) {
 
   try {
     initializer.registerRpc("find_or_create_match", rpcFindOrCreateMatch);
+    initializer.registerRpc("create_room", rpcCreateRoom);
+    initializer.registerRpc("list_rooms", rpcListRooms);
+    initializer.registerRpc("join_room", rpcJoinRoom);
     logger.info("RPC 'find_or_create_match' registered");
   } catch (e) {
     logger.error("Failed to register RPC: " + e);

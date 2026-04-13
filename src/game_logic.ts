@@ -62,3 +62,30 @@ function createInitialGameState(players: Player[]): GameState {
     moveCount: 0,
   };
 }
+
+function resetGameState(state: GameState): GameState {
+  const players: Player[] = [];
+  let firstPlayerId = "";
+
+  for (const userId in state.players) {
+    const player = state.players[userId];
+    players.push(player);
+    if (player.symbol === "X") {
+      firstPlayerId = player.userId;
+    }
+  }
+
+  if (!firstPlayerId && players.length > 0) {
+    firstPlayerId = players[0].userId;
+  }
+
+  return {
+    board: Array(9).fill(null), // @ts-ignore
+    currentPlayer: firstPlayerId,
+    players: state.players,
+    winner: null,
+    isDraw: false,
+    gameOver: false,
+    moveCount: 0,
+  };
+}
